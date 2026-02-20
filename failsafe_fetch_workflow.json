@@ -1,0 +1,96 @@
+{
+    "name": "Fetch OpenSky (Shell)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "minutes",
+                            "minutesInterval": 1
+                        }
+                    ]
+                }
+            },
+            "name": "Schedule",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://opensky-network.org/api/states/all",
+                "options": {}
+            },
+            "name": "HTTP Request",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 3,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Prepare JSON string for shell command\nconst data = items[0].json;\n// Only keep valid flights to minimize size/errors in shell\nconst cleanData = {\n  timestamp: new Date().toISOString(),\n  flights: data.states ? data.states.slice(0, 50).map(f => ({\n    icao24: f[0],\n    callsign: f[1] ? f[1].trim() : '',\n    lat: f[6],\n    lon: f[5],\n    alt: f[7]\n  })) : []\n};\n\nreturn [\n  {\n    json: {\n      jsonString: JSON.stringify(cleanData)\n    }\n  }\n];"
+            },
+            "name": "Format JSON",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "command": "=echo '{{ $json.jsonString }}' > /data/shared/flights.json"
+            },
+            "name": "Write via Shell",
+            "type": "n8n-nodes-base.executeCommand",
+            "typeVersion": 1,
+            "position": [
+                850,
+                300
+            ]
+        }
+    ],
+    "connections": {
+        "Schedule": {
+            "main": [
+                [
+                    {
+                        "node": "HTTP Request",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "HTTP Request": {
+            "main": [
+                [
+                    {
+                        "node": "Format JSON",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Format JSON": {
+            "main": [
+                [
+                    {
+                        "node": "Write via Shell",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

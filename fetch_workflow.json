@@ -1,0 +1,122 @@
+{
+    "name": "Fetch OpenSky Data",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "minutes",
+                            "minutesInterval": 1
+                        }
+                    ]
+                }
+            },
+            "name": "Schedule",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1,
+            "position": [
+                250,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://opensky-network.org/api/states/all",
+                "options": {}
+            },
+            "name": "HTTP Request",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 3,
+            "position": [
+                450,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "functionCode": "// Filter OpenSky Data\nconst items = $input.all();\nconst newState = [];\n\nif (items.length > 0 && items[0].json.states) {\n  const states = items[0].json.states;\n  // Limit to first 100 flights to save space/time for demo, or take all\n  // OpenSky state vector format: [icao24, callsign, origin_country, time_position, last_contact, longitude, latitude, baro_altitude, on_ground, velocity, true_track, vertical_rate, sensors, geo_altitude, squawk, spi, position_source]\n  \n  for (const flight of states) {\n    // Basic filtering: ensure we have lat/lon and altitude\n    if (flight[5] !== null && flight[6] !== null) {\n      newState.push({\n        icao24: flight[0],\n        callsign: flight[1].trim(),\n        origin_country: flight[2],\n        longitude: flight[5],\n        latitude: flight[6],\n        baro_altitude: flight[7],\n        velocity: flight[9],\n        true_track: flight[10],\n        on_ground: flight[8]\n      });\n    }\n  }\n}\n\nreturn [{json: { flights: newState, timestamp: new Date().toISOString() }}];"
+            },
+            "name": "Filter Data",
+            "type": "n8n-nodes-base.function",
+            "typeVersion": 1,
+            "position": [
+                650,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "jsonToBinary",
+                "convertAllData": true,
+                "destinationKey": "data"
+            },
+            "name": "Move Binary Data",
+            "type": "n8n-nodes-base.moveBinaryData",
+            "typeVersion": 1,
+            "position": [
+                850,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "fileName": "/data/shared/flights_live.json",
+                "dataPropertyName": "data"
+            },
+            "name": "Write Binary File",
+            "type": "n8n-nodes-base.writeBinaryFile",
+            "typeVersion": 1,
+            "position": [
+                1050,
+                300
+            ]
+        }
+    ],
+    "connections": {
+        "Schedule": {
+            "main": [
+                [
+                    {
+                        "node": "HTTP Request",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "HTTP Request": {
+            "main": [
+                [
+                    {
+                        "node": "Filter Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter Data": {
+            "main": [
+                [
+                    {
+                        "node": "Move Binary Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Move Binary Data": {
+            "main": [
+                [
+                    {
+                        "node": "Write Binary File",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}
